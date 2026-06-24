@@ -1,0 +1,49 @@
+services:
+  postgres:
+    image: 'postgres:16-alpine'
+    container_name: dongato-postgres
+    environment:
+      POSTGRES_DB: dongato_db
+      POSTGRES_USER: dongato_user
+      POSTGRES_PASSWORD: dongato123
+    ports:
+      - '5433:5432'
+    volumes:
+      - dongato_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dongato_user -d dongato_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  app:
+    build: ./backend
+    image: ${REGISTRY_URL:-dongato}/sqa-backend:latest
+    container_name: dongato-app
+    ports:
+      - '8080:8080'
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/dongato_db
+      SPRING_DATASOURCE_USERNAME: dongato_user
+      SPRING_DATASOURCE_PASSWORD: dongato123
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: 
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: ${REGISTRY_URL:-dongato}/sqa-frontend:latest
+    container_name: dongato-frontend
+    ports:
+      - '80:80'
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  dongato_data:
+    driver: local
